@@ -55,6 +55,13 @@ func New(o Options) *Server {
 	return s
 }
 
+// Disconnect drops fp's session, if any. The client will reconnect.
+func (s *Server) Disconnect(fp string) {
+	if sess, ok := s.reg.Get(fp); ok {
+		sess.Close()
+	}
+}
+
 // Connected reports whether a client with fp is currently connected.
 func (s *Server) Connected(fp string) bool { _, ok := s.reg.Get(fp); return ok }
 
@@ -88,11 +95,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.proxy(w, r, rt)
-}
-
-func (s *Server) homepage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Write([]byte("swe-swe-url\n"))
 }
 
 // scheme is the public scheme of r.

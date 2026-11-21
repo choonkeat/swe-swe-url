@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swe-swe-url</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --code:#f4f4f5; --line:#e4e4e7; --accent:#2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#ececec; --muted:#a1a1aa; --bg:#111113; --code:#1c1c1f; --line:#2a2a2e; --accent:#60a5fa; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.6 system-ui, -apple-system, Segoe UI, sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.15rem; margin: 2.5rem 0 .75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  p.lede { color: var(--muted); margin: 0 0 1rem; }
+  ol { padding-left: 1.25rem; } li { margin: .6rem 0; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; overflow-x: auto; margin: .4rem 0; font-size: .9rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+  :not(pre) > code { background: var(--code); padding: .1em .35em; border-radius: 4px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>swe-swe-url</h1>
+  <p class="lede">Gives a machine that can't be reached from the internet a public URL at <code>{{.Base}}/&lt;fingerprint&gt;/</code>. Every request under that path is tunneled to the client.</p>
+
+  <h2>Clients: get a public URL</h2>
+  <ol>
+    <li>Install the CLI:<pre><code>{{.Install}}</code></pre></li>
+    <li>Generate your key. It prints one line:<pre><code>{{.Keygen}}</code></pre>
+      <span class="muted">Lost the line? Run <code>{{.Fingerprint}}</code> to print it again.</span></li>
+    <li>Send that line to this server's admin. It contains no secrets.</li>
+    <li>Once you're allowlisted, connect. Either forward to a local web app:<pre><code>{{.ConnectTo}}</code></pre>
+      or run a program that answers each request as one JSON line on stdin/stdout:<pre><code>{{.ConnectExec}}</code></pre>
+      <span class="muted">Your public URL is printed on connect and stays the same across reconnects.</span></li>
+  </ol>
+
+  <h2>Admins: allow a client</h2>
+  <ol>
+    <li>Append the client's line to <code>{{.AllowlistFile}}</code> in the server repo:<pre><code>echo '&lt;line from client&gt;' &gt;&gt; {{.AllowlistFile}}</code></pre>
+      <span class="muted">Or set <code>ALLOWED_KEYS</code> (comma or newline separated). When set, it replaces the file.</span></li>
+    <li>Commit and redeploy. To revoke a client, delete its line and redeploy.</li>
+  </ol>
+
+  <h2>App authors: serving under a path</h2>
+  <ol>
+    <li>Use relative URLs (<code>./app.js</code>, <code>fetch("api/x")</code>), or build with a relative base (for example Vite <code>base: "./"</code>).</li>
+    <li>For absolute links, read <code>X-Forwarded-Prefix</code> (<code>/&lt;fingerprint&gt;</code>) and <code>X-Forwarded-Host</code>.</li>
+    <li>Redirects and cookie paths are rewritten for you. Response bodies are never rewritten.</li>
+  </ol>
+</main>
+</body>
+</html>

@@ -90,3 +90,8 @@ func Load(path string) (ed25519.PrivateKey, error) {
 	}
 	return priv, nil
 }
+
+// AllowlistLine is the line a client sends to the server admin.
+func AllowlistLine(pub ed25519.PublicKey, comment string) string {
+	return Fingerprint(pub) + "  # " + comment
+}
