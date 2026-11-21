@@ -1,4 +1,4 @@
-.PHONY: test vet build
+.PHONY: test vet build e2e docker
 
 test:
 	go test -race ./...
@@ -9,3 +9,9 @@ vet:
 
 build:
 	go build -o bin/swe-swe-url ./cmd/swe-swe-url
+
+e2e: build
+	./scripts/e2e.sh
+
+docker:
+	docker build -t swe-swe-url .

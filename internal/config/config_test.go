@@ -71,3 +71,27 @@ func TestProxyLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestPortOverridesListenAddr(t *testing.T) {
+	c, err := FromEnv(env(map[string]string{"LISTEN_ADDR": "127.0.0.1:9000", "PORT": "7777"}))
+	if err != nil || c.ListenAddr != ":7777" {
+		t.Errorf("ListenAddr = %q err=%v", c.ListenAddr, err)
+	}
+	if _, err := FromEnv(env(map[string]string{"PORT": "http"})); err == nil {
+		t.Error("expected error for non-numeric PORT")
+	}
+}
+
+func TestSessionLimits(t *testing.T) {
+	c, _ := FromEnv(env(nil))
+	if c.MaxSessions != 100 || c.MaxStreams != 100 {
+		t.Errorf("defaults sessions=%d streams=%d", c.MaxSessions, c.MaxStreams)
+	}
+	c, err := FromEnv(env(map[string]string{"MAX_SESSIONS": "5", "MAX_STREAMS": "7"}))
+	if err != nil || c.MaxSessions != 5 || c.MaxStreams != 7 {
+		t.Errorf("overrides %+v %v", c, err)
+	}
+	if _, err := FromEnv(env(map[string]string{"MAX_SESSIONS": "0"})); err == nil {
+		t.Error("expected error for MAX_SESSIONS=0")
+	}
+}

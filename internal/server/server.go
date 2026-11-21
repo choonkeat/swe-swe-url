@@ -3,6 +3,7 @@
 package server
 
 import (
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -25,10 +26,12 @@ type Options struct {
 
 // Server is the root http.Handler.
 type Server struct {
-	cfg    config.Config
-	log    *slog.Logger
-	reg    *registry.Registry[*tunnel.Session]
-	tunnel *tunnel.Handler
+	cfg      config.Config
+	log      *slog.Logger
+	access   *slog.Logger
+	reg      *registry.Registry[*tunnel.Session]
+	tunnel   *tunnel.Handler
+	throttle *throttle
 }
 
 // New builds a Server.
@@ -42,17 +45,43 @@ func New(o Options) *Server {
 	if o.Config.ResponseTimeout == 0 {
 		o.Config.ResponseTimeout = 30 * time.Second
 	}
-	s := &Server{cfg: o.Config, log: o.Log, reg: registry.New[*tunnel.Session]()}
+	if o.Config.MaxSessions == 0 {
+		o.Config.MaxSessions = 100
+	}
+	if o.Config.MaxStreams == 0 {
+		o.Config.MaxStreams = 100
+	}
+	s := &Server{cfg: o.Config, log: o.Log, access: o.Log, reg: registry.New[*tunnel.Session](),
+		throttle: newThrottle(10, time.Minute)}
 	s.tunnel = &tunnel.Handler{
 		Registry:         s.reg,
 		Allowed:          o.Allowed,
 		BaseURL:          s.baseURL,
 		HandshakeTimeout: handshake.Timeout,
-		MaxStreams:       100,
+		MaxStreams:       o.Config.MaxStreams,
 		KeepAlive:        tunnel.DefaultKeepAlive,
 		Log:              o.Log,
+		Admit:            s.admit,
+		OnDenied:         func(r *http.Request) { s.throttle.fail(s.clientIP(r)) },
 	}
 	return s
+}
+
+// admit enforces MaxSessions; an already-connected key may always replace itself.
+func (s *Server) admit(fp string) error {
+	if _, ok := s.reg.Get(fp); !ok && s.reg.Len() >= s.cfg.MaxSessions {
+		return errServerFull
+	}
+	return nil
+}
+
+var errServerFull = errors.New("server full; try again later")
+
+// CloseAll drops every tunnel (used on shutdown).
+func (s *Server) CloseAll() {
+	for _, sess := range s.reg.All() {
+		sess.Close()
+	}
 }
 
 // Disconnect drops fp's session, if any. The client will reconnect.
@@ -66,12 +95,32 @@ func (s *Server) Disconnect(fp string) {
 func (s *Server) Connected(fp string) bool { _, ok := s.reg.Get(fp); return ok }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch p := r.URL.Path; {
-	case p == "/healthz":
+	if r.URL.Path == "/healthz" {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte("ok"))
 		return
+	}
+	id := newRequestID()
+	w.Header().Set("X-Request-Id", id)
+	sw := &statusWriter{ResponseWriter: w}
+	start := time.Now()
+	defer func() {
+		s.access.Info("request", "request_id", id, "method", r.Method, "path", r.URL.Path,
+			"status", sw.status, "bytes", sw.bytes, "duration", time.Since(start).Round(time.Microsecond),
+			"fp", sw.fp, "ip", s.clientIP(r))
+	}()
+	r.Header.Set("X-Request-Id", id)
+	s.route(sw, r)
+}
+
+func (s *Server) route(w *statusWriter, r *http.Request) {
+	switch p := r.URL.Path; {
 	case p == tunnel.Path:
+		if s.throttle.blocked(s.clientIP(r)) {
+			tunnelError(w, "too many failed handshakes; try again later", http.StatusTooManyRequests, "throttled")
+			return
+		}
+		w.status = http.StatusSwitchingProtocols
 		s.tunnel.ServeHTTP(w, r)
 		return
 	case strings.HasPrefix(p, "/_tunnel/"):
@@ -94,6 +143,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.fp = rt.fp
 	s.proxy(w, r, rt)
 }
 

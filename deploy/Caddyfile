@@ -1,0 +1,8 @@
+# Any VM: Caddy gets the TLS certificate and proxies to swe-swe-url on :8080.
+# Run the server with:
+#   PUBLIC_BASE_URL=https://tunnel.example.com TRUST_PROXY_HEADERS=true swe-swe-url server
+tunnel.example.com {
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1   # stream responses (SSE, downloads)
+	}
+}

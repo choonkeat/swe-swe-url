@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -232,11 +233,23 @@ func runServer(args []string, stderr io.Writer) int {
 		return 2
 	}
 	log.Info("allowlist loaded", "source", src, "keys", allowed.Len())
-	log.Info("listening", "addr", cfg.ListenAddr)
+	if cfg.PublicBaseURL == "" {
+		log.Warn("PUBLIC_BASE_URL is not set; deriving it from each request's Host header. " +
+			"Set it to the exact URL clients pass to --server.")
+	}
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	log.Info("listening", "addr", ln.Addr().String())
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 	srv := server.New(server.Options{Config: cfg, Allowed: allowed.Contains, Log: log})
-	if err := http.ListenAndServe(cfg.ListenAddr, srv); err != nil {
+	if err := server.Run(ctx, ln, srv, log, 15*time.Second); err != nil {
 		log.Error("server stopped", "err", err)
 		return 1
 	}
+	log.Info("server stopped")
 	return 0
 }

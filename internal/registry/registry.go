@@ -54,3 +54,14 @@ func (r *Registry[S]) Len() int {
 	defer r.mu.RUnlock()
 	return len(r.m)
 }
+
+// All returns a snapshot of the current sessions.
+func (r *Registry[S]) All() []S {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]S, 0, len(r.m))
+	for _, s := range r.m {
+		out = append(out, s)
+	}
+	return out
+}

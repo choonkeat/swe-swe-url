@@ -28,6 +28,11 @@ type Handler struct {
 	MaxStreams       int
 	KeepAlive        time.Duration
 	Log              *slog.Logger
+	// Admit, if set, is consulted after a key is verified; a non-nil error
+	// refuses the session with that (retryable) message, e.g. "server full".
+	Admit func(fp string) error
+	// OnDenied, if set, is called when a handshake fails authentication.
+	OnDenied func(r *http.Request)
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,10 +44,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer c.CloseNow()
 
-	fp, ok := h.handshake(r.Context(), c, h.BaseURL(r))
-	if !ok {
-		log.Info("tunnel: handshake rejected")
-		c.Close(websocket.StatusPolicyViolation, handshake.ErrDenied.Error())
+	fp, reason := h.handshake(r.Context(), c, h.BaseURL(r))
+	if reason != "" {
+		log.Info("tunnel: handshake rejected", "reason", reason, "fp", fp)
+		if reason == handshake.ErrDenied.Error() && h.OnDenied != nil {
+			h.OnDenied(r)
+		}
+		c.Close(websocket.StatusPolicyViolation, reason)
 		return
 	}
 	log = log.With("fp", fp)
@@ -66,27 +74,35 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	log.Info("tunnel: disconnected")
 }
 
-func (h *Handler) handshake(ctx context.Context, c *websocket.Conn, base string) (string, bool) {
+// handshake returns the verified fingerprint, or a non-empty rejection reason.
+func (h *Handler) handshake(ctx context.Context, c *websocket.Conn, base string) (fp, reason string) {
+	denied := handshake.ErrDenied.Error()
 	ctx, cancel := context.WithTimeout(ctx, h.HandshakeTimeout)
 	defer cancel()
 	ch, err := handshake.NewChallenge(base)
 	if err != nil {
-		return "", false
+		return "", "internal error"
 	}
 	if err := wsjson.Write(ctx, c, ch); err != nil {
-		return "", false
+		return "", "write challenge: " + err.Error()
 	}
 	var resp handshake.Response
 	if err := wsjson.Read(ctx, c, &resp); err != nil {
-		return "", false
+		return "", denied // timeouts and garbage count as failed authentication
 	}
-	fp, err := handshake.Verify(ch, resp, h.Allowed)
+	fp, err = handshake.Verify(ch, resp, h.Allowed)
 	if err != nil {
 		wsjson.Write(ctx, c, handshake.Deny())
-		return "", false
+		return "", denied
+	}
+	if h.Admit != nil {
+		if err := h.Admit(fp); err != nil {
+			wsjson.Write(ctx, c, handshake.Result{Error: err.Error()})
+			return fp, err.Error()
+		}
 	}
 	if err := wsjson.Write(ctx, c, handshake.Accept(base, fp)); err != nil {
-		return "", false
+		return fp, "write result: " + err.Error()
 	}
-	return fp, true
+	return fp, ""
 }

@@ -73,7 +73,10 @@ func Dial(ctx context.Context, serverURL string, priv ed25519.PrivateKey) (*Clie
 	}
 	if !res.OK {
 		c.CloseNow()
-		return nil, res, handshake.ErrDenied
+		if res.Error == handshake.ErrDenied.Error() {
+			return nil, res, handshake.ErrDenied
+		}
+		return nil, res, fmt.Errorf("server refused: %s", res.Error)
 	}
 	nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
 	mux, err := yamux.Client(nc, yamuxConfig(DefaultKeepAlive))
