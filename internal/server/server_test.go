@@ -2,6 +2,7 @@ package server
 
 import (
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,10 +10,18 @@ import (
 	"github.com/choonkeat/swe-swe-url/internal/config"
 )
 
-func TestHealthz(t *testing.T) {
-	ts := httptest.NewServer(New(config.Config{ListenAddr: ":0"}))
-	defer ts.Close()
+func newTestServer(t *testing.T) *httptest.Server {
+	ts := httptest.NewServer(New(Options{
+		Config:  config.Config{ListenAddr: ":0"},
+		Allowed: func(string) bool { return false },
+		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}))
+	t.Cleanup(ts.Close)
+	return ts
+}
 
+func TestHealthz(t *testing.T) {
+	ts := newTestServer(t)
 	res, err := http.Get(ts.URL + "/healthz")
 	if err != nil {
 		t.Fatal(err)
@@ -25,9 +34,7 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestUnknownPath404(t *testing.T) {
-	ts := httptest.NewServer(New(config.Config{ListenAddr: ":0"}))
-	defer ts.Close()
-
+	ts := newTestServer(t)
 	res, err := http.Get(ts.URL + "/nope")
 	if err != nil {
 		t.Fatal(err)

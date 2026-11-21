@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Config is the server configuration.
@@ -16,11 +17,15 @@ type Config struct {
 	PublicBaseURL string
 	// TrustProxyHeaders honours X-Forwarded-Proto/For/Host set by the hosting proxy.
 	TrustProxyHeaders bool
+	// MaxBodyBytes caps proxied request bodies (MAX_BODY_BYTES, default 10 MiB).
+	MaxBodyBytes int64
+	// ResponseTimeout bounds the wait for a client's response headers (RESPONSE_TIMEOUT, default 30s).
+	ResponseTimeout time.Duration
 }
 
 // FromEnv builds a Config using getenv (usually os.Getenv).
 func FromEnv(getenv func(string) string) (Config, error) {
-	c := Config{ListenAddr: ":8080"}
+	c := Config{ListenAddr: ":8080", MaxBodyBytes: 10 << 20, ResponseTimeout: 30 * time.Second}
 	if v := getenv("LISTEN_ADDR"); v != "" {
 		c.ListenAddr = v
 	}
@@ -37,6 +42,20 @@ func FromEnv(getenv func(string) string) (Config, error) {
 			return c, fmt.Errorf("TRUST_PROXY_HEADERS: %w", err)
 		}
 		c.TrustProxyHeaders = b
+	}
+	if v := getenv("MAX_BODY_BYTES"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 {
+			return c, fmt.Errorf("MAX_BODY_BYTES: want positive integer, got %q", v)
+		}
+		c.MaxBodyBytes = n
+	}
+	if v := getenv("RESPONSE_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return c, fmt.Errorf("RESPONSE_TIMEOUT: want duration like 30s, got %q", v)
+		}
+		c.ResponseTimeout = d
 	}
 	return c, nil
 }

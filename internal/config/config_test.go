@@ -55,3 +55,19 @@ func TestInvalidValues(t *testing.T) {
 		})
 	}
 }
+
+func TestProxyLimits(t *testing.T) {
+	c, _ := FromEnv(env(nil))
+	if c.MaxBodyBytes != 10<<20 || c.ResponseTimeout.String() != "30s" {
+		t.Errorf("defaults: body=%d timeout=%v", c.MaxBodyBytes, c.ResponseTimeout)
+	}
+	c, err := FromEnv(env(map[string]string{"MAX_BODY_BYTES": "1024", "RESPONSE_TIMEOUT": "5s"}))
+	if err != nil || c.MaxBodyBytes != 1024 || c.ResponseTimeout.String() != "5s" {
+		t.Errorf("overrides: %+v %v", c, err)
+	}
+	for _, m := range []map[string]string{{"MAX_BODY_BYTES": "-1"}, {"MAX_BODY_BYTES": "x"}, {"RESPONSE_TIMEOUT": "soon"}} {
+		if _, err := FromEnv(env(m)); err == nil {
+			t.Errorf("expected error for %v", m)
+		}
+	}
+}

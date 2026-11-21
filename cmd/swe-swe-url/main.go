@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/choonkeat/swe-swe-url/internal/allowlist"
 	"github.com/choonkeat/swe-swe-url/internal/config"
 	"github.com/choonkeat/swe-swe-url/internal/server"
 )
@@ -59,8 +60,15 @@ func runServer(args []string, stderr io.Writer) int {
 		return 2
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	allowed, src, err := allowlist.Load(os.Getenv, os.ReadFile)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	log.Info("allowlist loaded", "source", src, "keys", allowed.Len())
 	log.Info("listening", "addr", cfg.ListenAddr)
-	if err := http.ListenAndServe(cfg.ListenAddr, server.New(cfg)); err != nil {
+	srv := server.New(server.Options{Config: cfg, Allowed: allowed.Contains, Log: log})
+	if err := http.ListenAndServe(cfg.ListenAddr, srv); err != nil {
 		log.Error("server stopped", "err", err)
 		return 1
 	}

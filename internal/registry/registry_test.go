@@ -10,7 +10,7 @@ type fake struct {
 	closed bool
 }
 
-func (f *fake) Close() error { f.mu.Lock(); f.closed = true; f.mu.Unlock(); return nil }
+func (f *fake) Close() error   { f.mu.Lock(); f.closed = true; f.mu.Unlock(); return nil }
 func (f *fake) isClosed() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.closed }
 
 func TestRegisterGetRelease(t *testing.T) {

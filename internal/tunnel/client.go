@@ -29,6 +29,9 @@ func (c *ClientSession) Accept() (net.Conn, error) { return c.mux.Accept() }
 // Close ends the session.
 func (c *ClientSession) Close() error { return c.mux.Close() }
 
+// Addr makes ClientSession a net.Listener, so http.Serve(cs, handler) works.
+func (c *ClientSession) Addr() net.Addr { return c.mux.Addr() }
+
 // Done is closed when the session ends.
 func (c *ClientSession) Done() <-chan struct{} { return c.mux.CloseChan() }
 
