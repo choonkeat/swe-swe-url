@@ -33,41 +33,73 @@ func rewriteLocation(loc, prefix, publicHost string) string {
 	return u.String()
 }
 
-// rewriteSetCookie scopes a cookie to the client's prefix and drops Domain.
-// Note: Path scoping avoids collisions between clients; it is not a security
+// Cookies: every client shares one origin, so a cookie name like "sid" would
+// collide between clients (and leak one client's session to another). The
+// server namespaces names per client instead of scoping paths, so a cookie set
+// under /<fp>/ is still sent on Referer-fallback requests like fetch("/api"):
+//
+//	app sets   sid=abc; Path=/app  ->  browser stores <fp>.sid=abc; Path=/
+//	browser    <fp>.sid=abc; <other>.x=1; y=2  ->  app receives sid=abc
+//
+// Browser name prefixes (__Host-, __Secure-) stay in front. Page scripts
+// reading document.cookie see the namespaced names; HttpOnly cookies are
+// unaffected. This prevents accidental collisions; it is not a security
 // boundary against scripts on the same origin.
-func rewriteSetCookie(sc, prefix string) string {
+
+var cookieNamePrefixes = []string{"__Host-", "__Secure-"}
+
+func splitCookieNamePrefix(name string) (prefix, rest string) {
+	for _, p := range cookieNamePrefixes {
+		if strings.HasPrefix(name, p) {
+			return p, name[len(p):]
+		}
+	}
+	return "", name
+}
+
+// rewriteSetCookie namespaces the cookie name to fp, sets Path=/ and drops
+// Domain.
+func rewriteSetCookie(sc, fp string) string {
 	parts := strings.Split(sc, ";")
-	out := []string{strings.TrimSpace(parts[0])}
-	cookiePath, pathAt := "/", -1
+	name, value, _ := strings.Cut(parts[0], "=")
+	bp, name := splitCookieNamePrefix(strings.TrimSpace(name))
+	out := []string{bp + fp + "." + name + "=" + strings.TrimSpace(value)}
+	pathAt := -1
 	for _, a := range parts[1:] {
 		a = strings.TrimSpace(a)
 		if a == "" {
 			continue
 		}
-		k, v, _ := strings.Cut(a, "=")
+		k, _, _ := strings.Cut(a, "=")
 		switch strings.ToLower(strings.TrimSpace(k)) {
 		case "domain":
 			continue
 		case "path":
-			if v = strings.TrimSpace(v); strings.HasPrefix(v, "/") {
-				cookiePath = v
-			}
 			if pathAt < 0 {
 				pathAt = len(out)
-				out = append(out, "") // placeholder keeps original position
+				out = append(out, "Path=/") // keeps original position
 			}
 			continue
 		}
 		out = append(out, a)
 	}
-	if !hasPrefixPath(cookiePath, prefix) {
-		cookiePath = prefix + cookiePath
-	}
 	if pathAt < 0 {
-		pathAt = len(out)
-		out = append(out, "")
+		out = append(out, "Path=/")
 	}
-	out[pathAt] = "Path=" + cookiePath
+	return strings.Join(out, "; ")
+}
+
+// filterCookies keeps only fp's namespaced cookies from a Cookie header and
+// restores their original names.
+func filterCookies(header, fp string) string {
+	ns := fp + "."
+	var out []string
+	for _, c := range strings.Split(header, ";") {
+		c = strings.TrimSpace(c)
+		bp, rest := splitCookieNamePrefix(c)
+		if strings.HasPrefix(rest, ns) {
+			out = append(out, bp+rest[len(ns):])
+		}
+	}
 	return strings.Join(out, "; ")
 }

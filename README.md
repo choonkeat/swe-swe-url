@@ -87,7 +87,10 @@ The server rewrites **headers only, never bodies**:
 
 - `Location: /login` becomes `/<fp>/login`. Same-host absolute URLs get the
   prefix too.
-- `Set-Cookie` gets `Path=/<fp>/…`, and `Domain` is dropped.
+- Cookie names are namespaced per client: `Set-Cookie: sid=abc; Path=/app`
+  is stored as `<fp>.sid=abc; Path=/` (`Domain` dropped; `__Host-`/`__Secure-`
+  stay in front). On each request the app receives only its own cookies,
+  under their original names (`Cookie: sid=abc`).
 - `Service-Worker-Allowed` is stripped, so a service worker can't take over
   other clients' paths.
 - The app receives `X-Forwarded-Prefix: /<fp>`, `X-Forwarded-Host`,
@@ -95,10 +98,11 @@ The server rewrites **headers only, never bodies**:
 
 For app authors: use relative URLs (`./app.js`, `fetch("api/x")`), or a
 relative build base (Vite `base: "./"`). An app that calls `fetch("/api")`
-works through the Referer fallback, but its cookies are scoped to `/<fp>/` and
-won't be sent.
+works through the Referer fallback, and its cookies are sent with it. Page
+JavaScript reading `document.cookie` sees the namespaced names (`<fp>.sid`);
+HttpOnly cookies are unaffected.
 
-Security note: every client shares one origin. Cookie paths prevent accidental
+Security note: every client shares one origin. Cookie namespacing prevents accidental
 collisions, but they are **not** a security boundary between clients' scripts.
 Only allowlist clients you trust with each other.
 

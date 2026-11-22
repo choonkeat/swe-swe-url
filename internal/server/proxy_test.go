@@ -8,7 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -152,7 +154,7 @@ func TestResponseRewrites(t *testing.T) {
 	if res.StatusCode != 302 || res.Header.Get("Location") != h.prefix+"/login" {
 		t.Errorf("redirect %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	if got := res.Header.Get("Set-Cookie"); got != "sid=1; Path="+h.prefix+"/" {
+	if got := res.Header.Get("Set-Cookie"); got != h.prefix[1:]+".sid=1; Path=/" {
 		t.Errorf("Set-Cookie %q", got)
 	}
 	if _, ok := res.Header["Service-Worker-Allowed"]; ok {
@@ -170,6 +172,33 @@ func TestRefererFallback(t *testing.T) {
 	}
 	if res, _ := h.get(t, "/app.js"); res.StatusCode != 404 {
 		t.Errorf("no referer: %d", res.StatusCode)
+	}
+}
+
+// A login cookie set under /<fp>/ must reach the app on a Referer-fallback
+// request like fetch("/api/me"); other clients' cookies must not.
+func TestCookiesFollowRefererFallback(t *testing.T) {
+	h := newHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			w.Header().Add("Set-Cookie", "sid=s3cret; Path=/; HttpOnly")
+			return
+		}
+		fmt.Fprint(w, r.Header.Get("Cookie"))
+	}), nil)
+	jar, _ := cookiejar.New(nil)
+	h.client.Jar = jar
+	u, _ := url.Parse(h.ts.URL)
+	jar.SetCookies(u, []*http.Cookie{{Name: other + ".sid", Value: "theirs", Path: "/"}, {Name: "plain", Value: "1", Path: "/"}})
+	if _, body := h.get(t, h.prefix+"/before-login"); body != "" {
+		t.Errorf("before login: app saw Cookie %q", body)
+	}
+	h.get(t, h.prefix+"/login")
+
+	if _, body := h.get(t, "/api/me", "Referer", h.ts.URL+h.prefix+"/"); body != "sid=s3cret" {
+		t.Errorf("referer fallback: app saw Cookie %q", body)
+	}
+	if _, body := h.get(t, h.prefix+"/deep/page"); body != "sid=s3cret" {
+		t.Errorf("prefixed path: app saw Cookie %q", body)
 	}
 }
 

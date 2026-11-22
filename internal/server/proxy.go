@@ -57,6 +57,10 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request, rt route) {
 	body := &limitedBody{ReadCloser: http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes)}
 	out.Body = body
 	removeHopHeaders(out.Header)
+	out.Header.Del("Cookie")
+	if c := filterCookies(strings.Join(r.Header.Values("Cookie"), "; "), rt.fp); c != "" {
+		out.Header.Set("Cookie", c)
+	}
 	out.Header.Set("X-Forwarded-Prefix", prefix)
 	out.Header.Set("X-Forwarded-Host", s.publicHost(r))
 	out.Header.Set("X-Forwarded-Proto", s.scheme(r))
@@ -111,7 +115,7 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request, rt route) {
 	if cookies := h.Values("Set-Cookie"); len(cookies) > 0 {
 		h.Del("Set-Cookie")
 		for _, c := range cookies {
-			h.Add("Set-Cookie", rewriteSetCookie(c, prefix))
+			h.Add("Set-Cookie", rewriteSetCookie(c, rt.fp))
 		}
 	}
 	w.WriteHeader(res.StatusCode)

@@ -47,7 +47,7 @@
   <ol>
     <li>Use relative URLs (<code>./app.js</code>, <code>fetch("api/x")</code>), or build with a relative base (for example Vite <code>base: "./"</code>).</li>
     <li>For absolute links, read <code>X-Forwarded-Prefix</code> (<code>/&lt;fingerprint&gt;</code>) and <code>X-Forwarded-Host</code>.</li>
-    <li>Redirects and cookie paths are rewritten for you. Response bodies are never rewritten.</li>
+    <li>Redirects are rewritten and cookies are kept per client for you; your app sees its own cookie names. Response bodies are never rewritten.</li>
   </ol>
 </main>
 </body>
