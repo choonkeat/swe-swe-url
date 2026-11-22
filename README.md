@@ -82,6 +82,7 @@ before forwarding.
 | `/<fp>/foo/bar.txt?q=1` | `/foo/bar.txt?q=1` |
 | `/<fp>` | 301 to `/<fp>/` |
 | `/app.js` with `Referer: https://host/<fp>/…` | `/app.js` (Referer fallback) |
+| Opening the page `/about` from a link on `https://host/<fp>/…` | 307 to `/<fp>/about`, so reloads and bookmarks work |
 
 The server rewrites **headers only, never bodies**:
 

@@ -39,8 +39,8 @@ func cleanPath(p string) string {
 
 // resolve decides which client a request is for. Dot segments are resolved
 // before routing, so the chosen client and forwarded path always agree.
-// A non-empty redirect means "send a 301 there".
-func resolve(r *http.Request) (rt route, redirect string, ok bool) {
+// A non-empty redirect means "send status code with Location: redirect".
+func resolve(r *http.Request) (rt route, redirect string, code int, ok bool) {
 	clean := cleanPath(r.URL.Path)
 	if fp, rest, found := splitFP(clean); found {
 		if clean == "/"+fp {
@@ -48,7 +48,7 @@ func resolve(r *http.Request) (rt route, redirect string, ok bool) {
 			if r.URL.RawQuery != "" {
 				redirect += "?" + r.URL.RawQuery
 			}
-			return route{}, redirect, false
+			return route{}, redirect, http.StatusMovedPermanently, false
 		}
 		rt = route{fp: fp, path: rest}
 		if clean == r.URL.Path && r.URL.RawPath != "" {
@@ -57,20 +57,31 @@ func resolve(r *http.Request) (rt route, redirect string, ok bool) {
 				rt.rawPath = raw
 			}
 		}
-		return rt, "", true
+		return rt, "", 0, true
 	}
 	// Fallback: absolute asset URLs from a page under /<fp>/.
 	ref, err := url.Parse(r.Header.Get("Referer"))
 	if err != nil || ref.Host != r.Host {
-		return route{}, "", false
+		return route{}, "", 0, false
 	}
 	fp, _, found := splitFP(cleanPath(ref.Path))
 	if !found {
-		return route{}, "", false
+		return route{}, "", 0, false
 	}
 	rt = route{fp: fp, path: clean}
 	if clean == r.URL.Path && r.URL.RawPath != "" {
 		rt.rawPath = r.URL.RawPath
 	}
-	return rt, "", true
+	// A page opened through an absolute link (<a href="/about">) would leave
+	// the browser at /about, which breaks on reload. Send it to /<fp>/about.
+	// Temporary (307), so browsers don't remember it and the same path from
+	// elsewhere (e.g. "/", the homepage) is unaffected.
+	if r.Header.Get("Sec-Fetch-Mode") == "navigate" {
+		redirect = "/" + fp + (&url.URL{Path: rt.path, RawPath: rt.rawPath}).EscapedPath()
+		if r.URL.RawQuery != "" {
+			redirect += "?" + r.URL.RawQuery
+		}
+		return route{}, redirect, http.StatusTemporaryRedirect, false
+	}
+	return rt, "", 0, true
 }

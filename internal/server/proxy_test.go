@@ -173,6 +173,11 @@ func TestRefererFallback(t *testing.T) {
 	if res, _ := h.get(t, "/app.js"); res.StatusCode != 404 {
 		t.Errorf("no referer: %d", res.StatusCode)
 	}
+	h.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, _ = h.get(t, "/about", "Referer", h.ts.URL+h.prefix+"/", "Sec-Fetch-Mode", "navigate")
+	if res.StatusCode != 307 || res.Header.Get("Location") != h.prefix+"/about" {
+		t.Errorf("navigation: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
 }
 
 // A login cookie set under /<fp>/ must reach the app on a Referer-fallback

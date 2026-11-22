@@ -130,9 +130,9 @@ func (s *Server) route(w *statusWriter, r *http.Request) {
 		s.homepage(w, r)
 		return
 	}
-	rt, redirect, ok := resolve(r)
+	rt, redirect, code, ok := resolve(r)
 	if redirect != "" {
-		http.Redirect(w, r, redirect, http.StatusMovedPermanently)
+		http.Redirect(w, r, redirect, code)
 		return
 	}
 	if !ok {

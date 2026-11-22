@@ -13,6 +13,9 @@ func TestHomepageInstructions(t *testing.T) {
 	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
 		t.Fatalf("got %d %q", res.StatusCode, res.Header.Get("Content-Type"))
 	}
+	if !strings.Contains(body, `href="`+usage.Repo+`"`) {
+		t.Error("homepage missing link to the source code")
+	}
 	for _, want := range []string{
 		usage.Install,
 		usage.Keygen,

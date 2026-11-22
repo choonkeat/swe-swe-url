@@ -2,6 +2,9 @@
 // the server homepage, so the two cannot drift apart.
 package usage
 
+// Repo is the project's source code.
+const Repo = "https://github.com/choonkeat/swe-swe-url"
+
 // Install installs the CLI.
 const Install = "go install github.com/choonkeat/swe-swe-url/cmd/swe-swe-url@latest"
 
