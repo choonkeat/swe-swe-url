@@ -106,9 +106,12 @@ Security note: every client shares one origin. Cookie namespacing prevents accid
 collisions, but they are **not** a security boundary between clients' scripts.
 Only allowlist clients you trust with each other.
 
-Errors produced by the tunnel itself (not your app) carry an
-`X-Swe-Swe-Url-Error` header: `offline`, `timeout`, `too-large`, `throttled` and
-so on.
+Errors produced by the server itself (not your app) are plain, with standard
+status text and nothing that mentions clients or tunnels: `502 Bad Gateway`
+when the client is offline, `504` when it doesn't answer in time, `413` when the
+body is too large. 5xx codes make webhook senders retry later. The server log
+records the reason (`kind=offline`, `timeout`, `too-large`, `throttled` and so
+on).
 
 ## Server configuration
 

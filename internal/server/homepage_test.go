@@ -31,11 +31,16 @@ func TestHomepageInstructions(t *testing.T) {
 	}
 }
 
-func TestOfflineHeaderMarksServerErrors(t *testing.T) {
+// Errors the tunnel produces itself look like any server's: standard status
+// text, no extra headers, nothing about clients or tunnels.
+func TestOfflineIsPlain502(t *testing.T) {
 	h := newHarness(t, nil, nil)
-	res, _ := h.get(t, h.prefix+"/x")
-	if res.StatusCode != 502 || res.Header.Get("X-Swe-Swe-Url-Error") != "offline" {
-		t.Errorf("got %d %q", res.StatusCode, res.Header.Get("X-Swe-Swe-Url-Error"))
+	res, body := h.get(t, h.prefix+"/x")
+	if res.StatusCode != 502 || body != "Bad Gateway\n" {
+		t.Errorf("got %d %q", res.StatusCode, body)
+	}
+	if _, ok := res.Header["X-Swe-Swe-Url-Error"]; ok {
+		t.Error("tunnel errors must not carry a marker header")
 	}
 }
 

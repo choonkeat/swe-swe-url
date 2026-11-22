@@ -181,8 +181,11 @@ func waitConnected(t *testing.T, base, fp string) {
 	for {
 		res, err := http.Get(base + "/" + fp + "/__probe")
 		if err == nil {
+			b, _ := io.ReadAll(res.Body)
 			res.Body.Close()
-			if res.StatusCode != http.StatusBadGateway || res.Header.Get("X-Swe-Swe-Url-Error") == "" {
+			// The server's own offline reply is a plain "Bad Gateway"; a 502
+			// from the client's reverse proxy has an empty body.
+			if res.StatusCode != http.StatusBadGateway || string(b) != "Bad Gateway\n" {
 				return
 			}
 		}

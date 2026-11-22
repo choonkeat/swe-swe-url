@@ -117,7 +117,7 @@ func (s *Server) route(w *statusWriter, r *http.Request) {
 	switch p := r.URL.Path; {
 	case p == tunnel.Path:
 		if s.throttle.blocked(s.clientIP(r)) {
-			tunnelError(w, "too many failed handshakes; try again later", http.StatusTooManyRequests, "throttled")
+			s.tunnelError(w, r, http.StatusTooManyRequests, "throttled")
 			return
 		}
 		w.status = http.StatusSwitchingProtocols
