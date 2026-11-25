@@ -1,1 +1,4 @@
 bin/
+.swe-swe/
+.playwright-mcp/
+CLAUDE.md
