@@ -4,7 +4,10 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/swe-swe-url ./cmd/swe-swe-url
+# Shown on the homepage. No .git in the build context, so pass it in:
+#   --build-arg COMMIT_TIME=$(git log -1 --format=%cI)   (make deploy does this)
+ARG COMMIT_TIME=""
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/choonkeat/swe-swe-url/internal/version.CommitTime=${COMMIT_TIME}" -o /out/swe-swe-url ./cmd/swe-swe-url
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/swe-swe-url /swe-swe-url

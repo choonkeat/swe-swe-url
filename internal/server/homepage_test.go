@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/choonkeat/swe-swe-url/internal/usage"
+	"github.com/choonkeat/swe-swe-url/internal/version"
 )
 
 func TestHomepageInstructions(t *testing.T) {
@@ -31,6 +32,22 @@ func TestHomepageInstructions(t *testing.T) {
 	}
 	if strings.Contains(body, h.fp) {
 		t.Error("homepage must not list connected clients")
+	}
+}
+
+func TestHomepageLastCommit(t *testing.T) {
+	old := version.CommitTime
+	defer func() { version.CommitTime = old }()
+	h := newHarness(t, nil, nil)
+
+	version.CommitTime = "2026-11-25T18:04:05+08:00"
+	if _, body := h.get(t, "/"); !strings.Contains(body, "Last commit: <time datetime=\"2026-11-25T10:04:05Z\">2026-11-25 10:04 UTC</time>") {
+		t.Error("homepage missing last commit time")
+	}
+
+	version.CommitTime = ""
+	if _, body := h.get(t, "/"); strings.Contains(body, "Last commit") {
+		t.Error("homepage shows a last commit line with no known time")
 	}
 }
 

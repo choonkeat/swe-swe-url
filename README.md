@@ -141,7 +141,7 @@ WebSockets allowed, idle timeout above 30s (keepalive runs every 20s), and no
 scale-to-zero.
 
 - **Fly.io:** copy [`deploy/fly.toml`](deploy/fly.toml) to the repo root, edit
-  the app name and `PUBLIC_BASE_URL`, then run `fly deploy`.
+  the app name and `PUBLIC_BASE_URL`, then run `make deploy` (runs `fly deploy`, stamping the homepage with the last commit time).
 - **Any VM** (e.g. an always-free tier) + Caddy for automatic HTTPS:
   [`deploy/Caddyfile`](deploy/Caddyfile).
 - **Docker:** `make docker`, then

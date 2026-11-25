@@ -19,6 +19,7 @@
   :not(pre) > code { background: var(--code); padding: .1em .35em; border-radius: 4px; }
   a { color: var(--accent); }
   .muted { color: var(--muted); font-size: .92rem; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .8rem; opacity: .7; }
 </style>
 </head>
 <body>
@@ -51,6 +52,9 @@
     <li>Redirects and cookies are handled for you: your app sees its own paths and cookie names. Page code that reads cookies directly sees them renamed (<code>&lt;fingerprint&gt;.name</code>). Response bodies are never changed.</li>
     <li>Links that start with <code>/</code> still work: opening one sends the visitor to the same page under <code>/&lt;fingerprint&gt;/</code>, so reloads and bookmarks keep working.</li>
   </ol>
+{{if .Updated}}
+  <footer>Last commit: <time datetime="{{.UpdatedISO}}">{{.Updated}}</time></footer>
+{{end}}
 </main>
 </body>
 </html>
