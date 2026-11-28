@@ -226,6 +226,12 @@ func runServer(args []string, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	// Without a fixed base URL the handshake would sign whatever Host header a
+	// caller sends, letting a malicious server relay a client's login to us.
+	if cfg.PublicBaseURL == "" {
+		fmt.Fprintln(stderr, "PUBLIC_BASE_URL is required: set it to the exact URL clients pass to --server (e.g. https://tunnel.example.com)")
+		return 2
+	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
 	allowed, src, err := allowlist.Load(os.Getenv, os.ReadFile)
 	if err != nil {
@@ -233,10 +239,6 @@ func runServer(args []string, stderr io.Writer) int {
 		return 2
 	}
 	log.Info("allowlist loaded", "source", src, "keys", allowed.Len())
-	if cfg.PublicBaseURL == "" {
-		log.Warn("PUBLIC_BASE_URL is not set; deriving it from each request's Host header. " +
-			"Set it to the exact URL clients pass to --server.")
-	}
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		fmt.Fprintln(stderr, err)

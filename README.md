@@ -103,9 +103,22 @@ works through the Referer fallback, and its cookies are sent with it. Page
 JavaScript reading `document.cookie` sees the namespaced names (`<fp>.sid`);
 HttpOnly cookies are unaffected.
 
-Security note: every client shares one origin. Cookie namespacing prevents accidental
-collisions, but they are **not** a security boundary between clients' scripts.
-Only allowlist clients you trust with each other.
+**Security note: clients are not isolated from each other.** Every client is
+served from the same origin (one scheme + host), so the browser treats all of
+them as one site. Cookie namespacing prevents accidental collisions; it is
+**not** a security boundary. JavaScript on any client's page (from a bug such
+as XSS in that app, or a malicious client owner) can:
+
+- request another client's pages with the visitor's cookies for that client,
+  and read the responses;
+- read other clients' non-HttpOnly cookies via `document.cookie`;
+- possibly register a service worker (a background script the browser keeps)
+  at `/` through the Referer fallback, which would intercept every page on the
+  server, including other clients and the homepage.
+
+Only allowlist keys you trust with each other, e.g. your own machines. Giving
+each client its own origin (subdomain mode, `<fp>.tunnel.example.com`) would fix
+this; it needs a domain with a wildcard certificate and is not implemented.
 
 Errors produced by the server itself (not your app) are plain, with standard
 status text and nothing that mentions clients or tunnels: `502 Bad Gateway`
@@ -118,7 +131,7 @@ on).
 
 | Env | Default | Meaning |
 |---|---|---|
-| `PUBLIC_BASE_URL` | derived from request | **Set this in production** to the exact URL clients pass to `--server`. The handshake signs it, so a mismatch denies every client. |
+| `PUBLIC_BASE_URL` | (required) | The exact URL clients pass to `--server`. The handshake signs it, so a mismatch denies every client. The server refuses to start without it. |
 | `ALLOWED_KEYS` | (unset) | Fingerprints, comma or newline separated. When set, replaces the file. |
 | `ALLOWED_KEYS_FILE` | `./allowed_keys` | One fingerprint per line, `# comments` allowed. |
 | `LISTEN_ADDR` | `:8080` | Plain-HTTP listen address. |

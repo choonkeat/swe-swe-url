@@ -51,6 +51,14 @@ func TestKeygenAndFingerprint(t *testing.T) {
 	}
 }
 
+func TestServerRequiresPublicBaseURL(t *testing.T) {
+	t.Setenv("PUBLIC_BASE_URL", "")
+	t.Setenv("ALLOWED_KEYS", "copdsqhgjnkjc4rardm2bv2bmk")
+	if code, _, errOut := runCLI("server", "-listen", "127.0.0.1:0"); code != 2 || !strings.Contains(errOut, "PUBLIC_BASE_URL is required") {
+		t.Errorf("exit %d %q", code, errOut)
+	}
+}
+
 func TestConnectRequiresServer(t *testing.T) {
 	if code, _, errOut := runCLI("connect"); code != 2 || !strings.Contains(errOut, "--server") {
 		t.Errorf("exit %d %q", code, errOut)
