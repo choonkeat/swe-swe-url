@@ -3,3 +3,4 @@ bin/
 .playwright-mcp/
 CLAUDE.md
 /fly.toml
+agent-chats/
