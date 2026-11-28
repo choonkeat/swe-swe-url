@@ -19,5 +19,7 @@ docker:
 	docker build --build-arg COMMIT_TIME=$(COMMIT_TIME) -t swe-swe-url .
 
 # Deploy to Fly, stamping the homepage with the last commit time.
+# The image carries ./allowed_keys (git-ignored; see deploy/allowed_keys.example).
 deploy:
+	@test -s allowed_keys || { echo "allowed_keys missing: cp deploy/allowed_keys.example allowed_keys, then add client lines"; exit 1; }
 	fly deploy --build-arg COMMIT_TIME=$(COMMIT_TIME)

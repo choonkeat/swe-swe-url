@@ -24,7 +24,7 @@ go install github.com/choonkeat/swe-swe-url/cmd/swe-swe-url@latest
 # client: make a key, send the printed line to the server admin
 swe-swe-url keygen
 
-# admin: allow it, commit, deploy
+# admin: allow it, then restart/redeploy
 echo '<line from client>' >> allowed_keys
 PUBLIC_BASE_URL=https://tunnel.example.com swe-swe-url server
 
@@ -153,8 +153,13 @@ Requirements: **one always-on instance** (tunnels are held in memory),
 WebSockets allowed, idle timeout above 30s (keepalive runs every 20s), and no
 scale-to-zero.
 
-- **Fly.io:** copy [`deploy/fly.toml`](deploy/fly.toml) to the repo root, edit
-  the app name and `PUBLIC_BASE_URL`, then run `make deploy` (runs `fly deploy`, stamping the homepage with the last commit time).
+- **Fly.io:** copy [`deploy/fly.toml`](deploy/fly.toml) and
+  [`deploy/allowed_keys.example`](deploy/allowed_keys.example) (as `allowed_keys`)
+  to the repo root, edit the app name and `PUBLIC_BASE_URL`, then run
+  `make deploy` (runs `fly deploy`, stamping the homepage with the last commit
+  time). Both root copies are git-ignored, so client fingerprints stay out of
+  the repo. To allow or revoke a client: edit `allowed_keys`, `make deploy`.
+  Don't also set the `ALLOWED_KEYS` secret: it silently replaces the file.
 - **Any VM** (e.g. an always-free tier) + Caddy for automatic HTTPS:
   [`deploy/Caddyfile`](deploy/Caddyfile).
 - **Docker:** `make docker`, then

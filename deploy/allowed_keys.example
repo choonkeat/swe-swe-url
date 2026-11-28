@@ -1,4 +1,5 @@
 # One client fingerprint per line, as printed by `swe-swe-url keygen`.
 # Example:
 #   copdsqhgjnkjc4rardm2bv2bmk  # alice@laptop
-# Edit, commit, redeploy. Delete a line to revoke that client.
+# Copy to the repo root as allowed_keys (git-ignored), edit, `make deploy`.
+# Delete a line to revoke that client.
