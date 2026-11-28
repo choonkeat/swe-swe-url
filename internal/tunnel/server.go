@@ -44,12 +44,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer c.CloseNow()
 
-	fp, reason := h.handshake(r.Context(), c, h.BaseURL(r))
+	fp, reason := h.handshake(r.Context(), c, h.BaseURL(r), r)
 	if reason != "" {
 		log.Info("tunnel: handshake rejected", "reason", reason, "fp", fp)
-		if reason == handshake.ErrDenied.Error() && h.OnDenied != nil {
-			h.OnDenied(r)
-		}
 		c.Close(websocket.StatusPolicyViolation, reason)
 		return
 	}
@@ -75,8 +72,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // handshake returns the verified fingerprint, or a non-empty rejection reason.
-func (h *Handler) handshake(ctx context.Context, c *websocket.Conn, base string) (fp, reason string) {
+func (h *Handler) handshake(ctx context.Context, c *websocket.Conn, base string, r *http.Request) (fp, reason string) {
 	denied := handshake.ErrDenied.Error()
+	// Count the failure before telling the client, so a client that retries
+	// the moment it sees "denied" is already throttled.
+	deny := func() {
+		if h.OnDenied != nil {
+			h.OnDenied(r)
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, h.HandshakeTimeout)
 	defer cancel()
 	ch, err := handshake.NewChallenge(base)
@@ -88,10 +92,12 @@ func (h *Handler) handshake(ctx context.Context, c *websocket.Conn, base string)
 	}
 	var resp handshake.Response
 	if err := wsjson.Read(ctx, c, &resp); err != nil {
+		deny()
 		return "", denied // timeouts and garbage count as failed authentication
 	}
 	fp, err = handshake.Verify(ch, resp, h.Allowed)
 	if err != nil {
+		deny()
 		wsjson.Write(ctx, c, handshake.Deny())
 		return "", denied
 	}
